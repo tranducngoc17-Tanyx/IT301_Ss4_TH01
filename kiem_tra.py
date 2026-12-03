@@ -53,8 +53,8 @@ def appear_in_order(out, lines):
 
 
 import inspect
-import tich_diem
-from tich_diem import make_bills, total_points, count_big, largest, add_bill
+import tiet_kiem
+from tiet_kiem import balance_after, months_to_reach, yearly_table
 
 
 def recursive_only(func):
@@ -72,83 +72,92 @@ def raises(message, task):
     raise AssertionError(f'phải báo lỗi "{message}"')
 
 
-def check_points():
-    assert total_points(make_bills()) == 51, f"điểm mẫu ra {total_points(make_bills())}"
-    assert total_points([]) == 0 and total_points([9999]) == 0 and total_points([10000]) == 1, "rỗng, dưới 10.000, đúng 10.000"
-    recursive_only(tich_diem.total_points)
+def check_balance():
+    assert balance_after(100000000, 650, 0) == 100000000, "0 tháng phải giữ nguyên tiền gửi"
+    assert balance_after(100000000, 650, 1) == 100541666, f"1 tháng ra {balance_after(100000000, 650, 1)}"
+    assert balance_after(100000000, 650, 12) == 106697178, f"12 tháng ra {balance_after(100000000, 650, 12)}"
+    assert balance_after(5000000, 0, 24) == 5000000, "lãi 0% phải giữ nguyên"
+    recursive_only(tiet_kiem.balance_after)
 
 
-def check_count():
-    bills = make_bills()
-    assert [count_big(bills, t) for t in (60000, 65000, 300000)] == [3, 3, 0], "đếm hóa đơn lớn sai (bằng ngưỡng là tính)"
-    assert count_big([], 1) == 0
-    recursive_only(tich_diem.count_big)
+def check_months():
+    assert months_to_reach(100000000, 650, 100000000) == 0, "đã đạt mục tiêu phải trả 0"
+    assert months_to_reach(100000000, 650, 120000000) == 34, f"ra {months_to_reach(100000000, 650, 120000000)}"
+    recursive_only(tiet_kiem.months_to_reach)
 
 
-def check_largest():
-    assert largest(make_bills()) == 210000 and largest([]) is None and largest([7000]) == 7000, "hóa đơn lớn nhất sai"
-    assert largest([5, 9, 9, 1]) == 9
-    recursive_only(tich_diem.largest)
-    assert "max(" not in inspect.getsource(tich_diem.largest).split(chr(34) * 3, 2)[-1], "largest không được dùng max()"
+def check_never():
+    raises("Số dư không tăng, không bao giờ đạt mục tiêu", lambda: months_to_reach(1000000, 0, 2000000))
+    raises("Số dư không tăng, không bao giờ đạt mục tiêu", lambda: months_to_reach(100000, 1, 200000))
 
 
-def check_not_changed():
-    bills = make_bills()
-    total_points(bills); count_big(bills, 1); largest(bills)
-    assert bills == make_bills(), "các hàm tính toán làm đổi lịch sử"
+def check_too_long():
+    got = run_limited(lambda: _catch(lambda: months_to_reach(1000000, 650, 10000000000)), 2, "quá 2 giây")
+    assert got == "Cần hơn 600 tháng để đạt mục tiêu", f'cần hơn 600 tháng phải báo đúng lỗi (không được RecursionError), ra "{got}"'
 
 
-def check_add():
-    bills = make_bills()
-    assert add_bill(bills, " 95000 ") == 95000 and bills[-1] == 95000, "thêm hóa đơn sai"
-    for bad in ["500", "5000001", "12.5", "-1000", "abc", ""]:
-        raises("Số tiền phải là số nguyên từ 1.000 đến 5.000.000", lambda: add_bill(bills, bad))
-    assert len(bills) == 7
+def _catch(task):
+    try:
+        return task()
+    except Exception as error:
+        return str(error) if isinstance(error, ValueError) else type(error).__name__
 
 
-def check_long():
-    bills = [10000] * 500
-    got = run_limited(lambda: (total_points(bills), count_big(bills, 10000), largest(bills)), 2, "500 hóa đơn quá 2 giây")
-    assert got == (500, 500, 10000), f"500 hóa đơn ra {got}"
+def check_table():
+    got = yearly_table(100000000, 650, 3)
+    assert got == [106697178, 113842881, 121467143], f"bảng 3 năm ra {got}"
+    assert yearly_table(100000000, 650, 0) == []
+    assert len(yearly_table(1000000, 2000, 50)) == 50, "50 năm phải chạy được"
+    recursive_only(tiet_kiem.yearly_table)
 
 
 def check_cli():
     out = run_cli()
     appear_in_order(out, [
-        "6. 65.000đ", "Điểm: 51 - Hạng: Bạc", "Đã thêm hóa đơn 95.000đ. Điểm mới: 60.", "Có 4 hóa đơn từ 60.000đ trở lên.",
-        "Hóa đơn lớn nhất: 210.000đ", "Lỗi: Số tiền phải là số nguyên từ 1.000 đến 5.000.000",
-        "Lỗi: Số tiền phải là số nguyên từ 1.000 đến 5.000.000", "Lỗi: Ngưỡng phải là số nguyên dương", "7. 95.000đ",
-        "Lựa chọn không hợp lệ, vui lòng nhập số từ 1 đến 5.", "Cảm ơn quý khách. Hẹn gặp lại!",
+        "Chưa nhập tiền gửi và lãi suất (chức năng 1).", "Đã lưu: gửi 100.000.000đ, lãi 6.50%/năm.",
+        "Sau 12 tháng: 106.697.178đ", "Cần 34 tháng để đạt 120.000.000đ.", "Năm 3: 121.467.143đ",
+        "Lỗi: Số tiền phải là số nguyên từ 1.000.000 đến 10.000.000.000", "Đã lưu: gửi 1.000.000đ, lãi 0.00%/năm.",
+        "Lỗi: Số dư không tăng, không bao giờ đạt mục tiêu", "Lỗi: Số tháng phải là số nguyên từ 1 đến 600",
+        "Lỗi: Lãi suất phải từ 0 đến 20 (%/năm), tối đa 2 chữ số thập phân",
+        "Lựa chọn không hợp lệ, vui lòng nhập số từ 1 đến 5.", "Cảm ơn quý khách đã sử dụng dịch vụ Techcombank!",
     ])
 
 
 CHECKS = [
-    ("tổng điểm (đệ quy)", check_points),
-    ("đếm hóa đơn lớn (đệ quy)", check_count),
-    ("hóa đơn lớn nhất (đệ quy)", check_largest),
-    ("không làm đổi lịch sử", check_not_changed),
-    ("thêm hóa đơn và dữ liệu sai", check_add),
-    ("lịch sử 500 hóa đơn", check_long),
+    ("số dư sau n tháng (đệ quy)", check_balance),
+    ("số tháng để đạt mục tiêu (đệ quy)", check_months),
+    ("số dư không tăng thì dừng ngay, không đệ quy vô hạn", check_never),
+    ("cần hơn 600 tháng: báo lỗi, không RecursionError", check_too_long),
+    ("bảng số dư cuối mỗi năm (đệ quy)", check_table),
     ("chạy thử main.py với các thao tác mẫu", check_cli),
 ]
 
 
 # Các phím mục cuối tự gõ vào main.py, theo thứ tự (chuỗi rỗng là bấm Enter không nhập gì).
 KEYS = [
-    '1',
     '2',
-    '95000',
+    '1',
+    '100000000',
+    '6,5',
+    '2',
+    '12',
     '3',
-    '60000',
+    '120000000',
     '4',
-    '2',
-    '500',
-    '2',
-    '12.5',
     '3',
-    'abc',
+    '3',
+    '100000000000',
     '1',
-    'x',
+    '1000000',
+    '0',
+    '3',
+    '2000000',
+    '2',
+    '601',
+    '1',
+    '5000000',
+    '25',
+    'abc',
     '5',
 ]
 

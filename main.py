@@ -1,42 +1,62 @@
-"""Chương trình menu dòng lệnh thẻ thành viên Highlands Coffee. Chạy: python main.py"""
-from tich_diem import make_bills, money, total_points, count_big, largest, add_bill, tier
+"""Chương trình menu dòng lệnh tiết kiệm tích lũy Techcombank. Chạy: python main.py"""
+from tiet_kiem import money, parse_money, parse_rate, balance_after, months_to_reach, yearly_table
 
 
 def show_menu():
     """Có sẵn. In menu chính."""
     print()
-    print("===== HIGHLANDS COFFEE - THẺ THÀNH VIÊN =====")
-    print("1. Xem lịch sử và điểm")
-    print("2. Thêm hóa đơn")
-    print("3. Đếm hóa đơn lớn")
-    print("4. Hóa đơn lớn nhất")
+    print("===== TECHCOMBANK - TIẾT KIỆM TÍCH LŨY =====")
+    print("1. Nhập tiền gửi và lãi suất")
+    print("2. Số dư sau n tháng")
+    print("3. Số tháng để đạt mục tiêu")
+    print("4. Bảng số dư cuối mỗi năm")
     print("5. Thoát")
 
 
-def show_history(bills):
-    """Chức năng 1: mỗi hóa đơn một dòng có số thứ tự, rồi "Điểm: <p> - Hạng: <hạng>"; rỗng in "Chưa có hóa đơn nào."."""
-    if not bills:
-        print("Chưa có hóa đơn nào.")
-        return
-    for i in range(len(bills)):
-        print(f"{i + 1}. {money(bills[i])}")
-    points = total_points(bills)
-    print(f"Điểm: {points} - Hạng: {tier(points)}")
-
-
-def count_menu(bills):
-    """Chức năng 3: hỏi ngưỡng (số nguyên dương), in "Có <k> hóa đơn từ <ngưỡng> trở lên."."""
-    threshold = int(input("Ngưỡng (đồng): "))
-    if threshold > 0:
-        k = count_big(bills, threshold)
-        print(f"Có {k} hóa đơn từ {money(threshold)} trở lên.")
-    else:
-        print("Lỗi: Ngưỡng phải là số nguyên dương")
+def read_count(prompt, low, high, message):
+    """Đọc một số nguyên từ low đến high; sai báo ValueError(message)."""
+    text = input(prompt).strip()
+    if not text.isdecimal() or not low <= int(text) <= high:
+        raise ValueError(message)
+    return int(text)
 
 
 def main():
-    """Vòng lặp menu: đọc lựa chọn 1-5; lựa chọn sai in thông báo và hỏi lại."""
-    raise NotImplementedError
+    """Vòng lặp menu. Chức năng 2-4 cần nhập thông tin ở chức năng 1 trước."""
+    principal = None
+    rate_bp = None
+    while True:
+        show_menu()
+        choice = input("Chọn chức năng (1-5): ").strip()
+        if choice == "5":
+            print("Cảm ơn quý khách đã sử dụng dịch vụ Techcombank!")
+            break
+        if choice not in ("1", "2", "3", "4"):
+            print("Lựa chọn không hợp lệ, vui lòng nhập số từ 1 đến 5.")
+            continue
+        if choice != "1" and principal is None:
+            print("Chưa nhập tiền gửi và lãi suất (chức năng 1).")
+            continue
+        try:
+            if choice == "1":
+                new_principal = parse_money(input("Tiền gửi (đồng): "))
+                new_rate = parse_rate(input("Lãi suất (%/năm): "))
+                principal, rate_bp = new_principal, new_rate
+                print(f"Đã lưu: gửi {money(principal)}, lãi {rate_bp / 100:.2f}%/năm.")
+            elif choice == "2":
+                months = read_count("Số tháng: ", 1, 600, "Số tháng phải là số nguyên từ 1 đến 600")
+                print(f"Sau {months} tháng: {money(balance_after(principal, rate_bp, months))}")
+            elif choice == "3":
+                target = parse_money(input("Mục tiêu (đồng): "))
+                k = months_to_reach(principal, rate_bp, target)
+                print(f"Cần {k} tháng để đạt {money(target)}.")
+            elif choice == "4":
+                years = read_count("Số năm: ", 1, 50, "Số năm phải là số nguyên từ 1 đến 50")
+                balances = yearly_table(principal, rate_bp, years)
+                for year, balance in enumerate(balances, 1):
+                    print(f"Năm {year}: {money(balance)}")
+        except ValueError as error:
+            print(f"Lỗi: {error}")
 
 
 if __name__ == "__main__":
